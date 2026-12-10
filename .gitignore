@@ -1,11 +1,5 @@
-# Raw measurement data, photos and calibration files stay local
-data/measurements/
-data/analyser_photos/
-data/calibration/
-data/course_example/
-# Generated output
+# Generated output stays local
 results/
 # macOS / MATLAB
 .DS_Store
 *.asv
-*.mat
