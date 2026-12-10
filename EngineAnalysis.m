@@ -1,0 +1,667 @@
+%% Engine analysis - all fuels
+
+clear; clc; close all;
+
+%% Settings
+projectFolder = fileparts(mfilename('fullpath'));
+dataFolder = fullfile(projectFolder,'data','measurements');
+resultsFolder = fullfile(projectFolder,'results');
+
+if ~exist(resultsFolder,'dir')
+    mkdir(resultsFolder);
+end
+
+RPM = 1500;                 % [rev/min]
+rpmError = 15;              % [rpm] fluctuation, estimated from memory during testing
+
+% Engine dimensions
+B = 104e-3;
+S = 85e-3;
+L = 136.5e-3;
+CR = 21.5;
+
+r = S/2;
+A = pi*B^2/4;
+Vd = A*S;
+Vc = Vd/(CR-1);
+
+% Smoothing settings
+windows = [1 5 11 21 41 81];
+gamma = 1.35;
+combStart = -20;
+combEnd = 90;
+mainWindow = 4;             % 21 points, used for the CA10/50/90 in the results
+
+% The injector signal is about 1.5 when the injector is closed and jumps
+% to 10-20 when it opens. SOI = the first crank angle where the signal
+% goes above a threshold that lies in between.
+injectionThreshold = 5;     % [-]
+
+%% Processing
+pegHalfWidth = 5;     % pegging uses the points iBDC-5 ... iBDC+5 (11 points)
+nBlocks      = 5;     % number of blocks for the block method (random error)
+
+%% Pressure sensor (Sensata CPS datasheet)
+% Vout = (0.115 + 0.0035*P)*Vs, accuracy tolerance +-2 %Vs at 220 bar.
+pSensorAccuracy    = 2;       % [%Vs] at full scale
+pSensorSensitivity = 0.35;    % [%Vs per bar]
+pSensorFullScale   = 220;     % [bar]
+
+%% Fuel flow sensor
+fuelFlowAccuracy = 1.0;       % [%] PLACEHOLDER, datasheet not available yet
+
+%% Airflow: calibration fit (Corioli_calibration_data_final.xlsx, Canvas)
+airFit     = [-1.6631e-06 0.0099246 -2.659];  % [g/s] 2nd-order polynomial in rpm
+airFitRMSE = 0.158;                           % [g/s] RMSE of the fit
+
+%% Emissions analyser (AREX 40 manual, p. 41)
+% Accuracy: +-25 ppm or 5% of the reading, the larger one is used.
+NOxAbsAccuracy = 25;          % [ppm]
+NOxRelAccuracy = 5;           % [% of reading]
+
+% LHV and carbon fraction errors (FuelProperties.csv: "Errors are placeholders.")
+LHVerror = 1;                 % [%]
+carbonError = 1;              % [%]
+
+%% Molar masses
+M_exhaust = 28.9;             % exhaust gas, taken as air [g/mol]
+M_NO2 = 46;                   % NOx counted as NO2 [g/mol]
+
+% Run used for the pressure / pV / heat release figure
+exampleSet = 'G55_B7';
+exampleLoad = 3;
+exampleSOI = 14;
+
+%% Data sets
+% One block per set (folder in data/measurements). File names without
+% _fdaq.txt / _sdaq.txt. Analyser values from the photos, NaN = not measured.
+% Fuel properties: B7 from Project Handbook Table 2.1, OME blends mass-weighted
+% with OME3 (LHV 19.4 MJ/kg, C 44.1 wt%), HVO from literature.
+
+k = 0;
+
+% Group 55 - B7, 23 Nov (Engine 1)
+k = k+1;
+sets(k).name = 'G55_B7';
+sets(k).label = 'B7';
+sets(k).folder = 'G55_B7_Engine1_2026-11-23';
+sets(k).files = {'20261123_0000000_B7_21_1,5_1','20261123_0000001_B7_17_1,5_1', ...
+    '20261123_0000002_B7_14_1,5_1','20261123_0000003_B7_17_3_1', ...
+    '20261123_0000004_B7_14_3_1','20261123_0000005_B7_14_4,5_1'};
+sets(k).SOI = [21 17 14 17 14 14]';
+sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
+sets(k).LHV = 43e6;
+sets(k).Carbon_fraction = 0.858;
+sets(k).AFR_stoich = 14.50;
+sets(k).IMEP_screen = [1.53 1.59 1.35 3.10 3.00 NaN]';
+sets(k).CO2_percent = [2.01 1.87 2.00 3.13 3.21 4.26]';
+sets(k).NOx_ppm = [280 182 145 369 312 398]';
+sets(k).Lambda_analyser = [6.975 7.451 7.002 4.446 NaN 3.259]';
+sets(k).FSN = [0.070 0.150 0.150 0.060 NaN 0.130]';
+
+% Group 55 - B7 + 12.5% OME, 2 Dec (Engine 1)
+k = k+1;
+sets(k).name = 'G55_B7-OME12.5';
+sets(k).label = 'B7 + 12.5% OME';
+sets(k).folder = 'G55_B7-OME12.5_Engine1_2026-12-02';
+sets(k).files = {'20261202_0000002_B7-OME12.5_1500RPM_1.5_14', ...
+    '20261202_0000003_B7-OME12.5_1500RPM_1.5_17','20261202_0000004_B7-OME12.5_1500RPM_1.5_21', ...
+    '20261202_0000005_B7-OME12.5_1500RPM_3_14','20261202_0000006_B7-OME12.5_1500RPM_3_17', ...
+    '20261202_0000007_B7-OME12.5_1500RPM_4.5_14'};
+sets(k).SOI = [14 17 21 14 17 14]';
+sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
+sets(k).LHV = 39.47e6;
+sets(k).Carbon_fraction = 0.796;
+sets(k).AFR_stoich = 13.27;
+sets(k).IMEP_screen = NaN(6,1);
+sets(k).CO2_percent = [1.58 1.78 1.73 3.05 3.08 4.74]';
+sets(k).NOx_ppm = [79 132 200 251 337 434]';
+sets(k).Lambda_analyser = [8.715 7.845 8.006 4.537 4.531 2.976]';
+sets(k).FSN = [0.120 0.110 0.070 0.080 0.070 0.130]';
+
+% Group 55 - B7 + 8% OME, 9 Dec (Engine 1)
+k = k+1;
+sets(k).name = 'G55_B7-OME8';
+sets(k).label = 'B7 + 8% OME';
+sets(k).folder = 'G55_B7-OME8_Engine1_2026-12-09';
+sets(k).files = {'20261209_0000000_OME_92_8_1500RPM_1.5_14', ...
+    '20261209_0000001_OME_92_8_1500RPM_1.5_17','20261209_0000002_OME_92_8_1500RPM_1.5_21', ...
+    '20261209_0000003_OME_92_8_1500RPM_3_14','20261209_0000004_OME_92_8_1500RPM_3_17', ...
+    '20261209_0000005_OME_92_8_1500RPM_4.5_14'};
+sets(k).SOI = [14 17 21 14 17 14]';
+sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
+sets(k).LHV = 40.72e6;
+sets(k).Carbon_fraction = 0.818;
+sets(k).AFR_stoich = 13.71;
+sets(k).IMEP_screen = [1.50 1.55 1.50 2.97 2.99 4.56]';
+sets(k).CO2_percent = [1.82 1.72 1.68 3.05 3.13 4.90]';
+sets(k).NOx_ppm = [127 157 237 280 394 535]';
+sets(k).Lambda_analyser = [7.583 8.060 8.196 4.556 4.453 2.890]';
+sets(k).FSN = [0.160 0.130 0.060 0.110 0.080 0.150]';
+
+% Group 21 - HVO, 26 Nov (Engine 1), Canvas data
+% Fuel flow reads low in this set, so efficiency and ISFC are not reliable
+k = k+1;
+sets(k).name = 'G21_HVO';
+sets(k).label = 'HVO';
+sets(k).folder = 'G21_HVO_Engine1_2026-11-26';
+sets(k).files = {'20261126_0000025_1.5bar14','20261126_0000028_1.5bar15', ...
+    '20261126_0000031_1.5bar17','20261126_0000026_3bar14','20261126_0000029_3bar15', ...
+    '20261126_0000032_3bar17','20261126_0000027_4.5bar14','20261126_0000030_4.5bar15'};
+sets(k).SOI = [14 15 17 14 15 17 14 15]';
+sets(k).Load = [1.5 1.5 1.5 3 3 3 4.5 4.5]';
+sets(k).LHV = 44.1e6;
+sets(k).Carbon_fraction = 0.842;
+sets(k).AFR_stoich = 15.13;
+sets(k).IMEP_screen = NaN(8,1);
+sets(k).CO2_percent = [1.37 1.34 1.32 2.60 2.61 2.63 4.13 4.09]';
+sets(k).NOx_ppm = [101 119 133 247 265 321 450 476]';
+sets(k).Lambda_analyser = [NaN NaN NaN 5.299 5.289 5.233 3.329 3.360]';
+sets(k).FSN = [0.110 0.110 0.100 0.100 0.100 0.080 0.090 0.100]';
+
+% V-Power, 10 Dec: add a block here when the data is in
+
+nSets = length(sets);
+
+%% Fixed errors (Step2_MeasurementError.m)
+% Pressure sensor: accuracy tolerance treated as a gain error.
+% The offset tolerance is removed by pegging and cancels in the net work.
+pressureGain = pSensorAccuracy/(pSensorSensitivity*pSensorFullScale)*100;
+
+% Engine speed
+Rpm_pct = rpmError/RPM*100;
+
+% Airflow from the calibration fit: fit error + effect of the speed error
+airFit1500 = polyval(airFit,RPM);
+airSlope = polyval(polyder(airFit),RPM);
+Air_pct = sqrt(airFitRMSE^2 + (airSlope*rpmError)^2)/airFit1500*100;
+
+fprintf('Pressure sensor gain error: %.2f %%\n',pressureGain);
+fprintf('Air flow error (calibration fit): %.2f %%\n',Air_pct);
+
+%% Calculate everything per run
+nTotal = sum(arrayfun(@(s) length(s.files),sets));
+
+runSet = strings(nTotal,1);
+runFuel = strings(nTotal,1);
+runFile = strings(nTotal,1);
+runSOI = NaN(nTotal,1);
+runLoad = NaN(nTotal,1);
+K = NaN(nTotal,16);         % same columns as EngineKPIs.m
+E = NaN(nTotal,8);          % absolute errors and error budget
+C = NaN(nTotal,6);          % CA10 CA50 CA90 SOI SOC ignition delay
+M = NaN(nTotal,5);          % IMEP screen, CO2, NOx, lambda, FSN
+allCA50 = NaN(nTotal,length(windows));
+
+row = 0;
+
+for s = 1:nSets
+
+    info = sets(s);
+    fprintf('\n===== %s =====\n',info.name);
+
+    for k = 1:length(info.files)
+
+        row = row+1;
+
+        fastName = [info.files{k} '_fdaq.txt'];
+        slowName = [info.files{k} '_sdaq.txt'];
+
+        Fast = readmatrix(fullfile(dataFolder,info.folder,fastName));
+        Slow = readmatrix(fullfile(dataFolder,info.folder,slowName));
+
+        step = Fast(2,1)-Fast(1,1);
+        N = round(720/step);
+        nCycles = size(Fast,1)/N;
+
+        ca = Fast(1:N,1);
+        pRaw = reshape(Fast(:,2),N,nCycles);       % [bar], one column per cycle
+
+        %% KPIs (EngineKPIs.m)
+        % Pressure correction
+        % Column 4 is assumed to contain intake pressure [bar]
+        pIntake = mean(Slow(:,4));
+        [~,iBDC] = min(abs(ca+180));
+
+        p = pRaw;
+        for c = 1:nCycles
+            p(:,c) = p(:,c)+pIntake-mean(p(iBDC-pegHalfWidth:iBDC+pegHalfWidth,c));
+        end
+
+        p = p*1e5;
+        pMean = mean(p,2);
+
+        % Cylinder volume
+        x = r*(1-cosd(ca))+L-sqrt(L^2-(r*sind(ca)).^2);
+        V = Vc+A*x;
+
+        % Net and gross work
+        Wnet = trapz([V;V(1)],[pMean;pMean(1)]);
+
+        gross = ca>=-180 & ca<=180;
+        Wgross = trapz(V(gross),pMean(gross));
+
+        IMEPnet = Wnet/Vd/1e5;
+        IMEPgross = Wgross/Vd/1e5;
+
+        % Individual cycle IMEP
+        cycleW = trapz([V;V(1)],[p;p(1,:)],1)';
+        cycleIMEP = cycleW/Vd/1e5;
+        COV = std(cycleIMEP)/mean(cycleIMEP)*100;
+
+        % Fuel and air flow [g/s]
+        fuelFlow = mean(Slow(:,1));
+        airFlow = mean(Slow(:,5));
+
+        % Power, efficiency and fuel consumption
+        Pind = Wnet*RPM/120/1000;
+        efficiency = Pind*1000/(fuelFlow/1000*info.LHV)*100;
+        ISFC = fuelFlow*3600/Pind;
+
+        % CO2 from carbon balance
+        CO2flow = fuelFlow*info.Carbon_fraction*44/12;
+        ISCO2 = CO2flow*3600/Pind;
+
+        % Approximate exhaust gas calculations
+        exhaustFlow = airFlow+fuelFlow;
+
+        CO2_balance = (CO2flow/44)/(exhaustFlow/M_exhaust)*100;
+
+        ISCO2_analyser = info.CO2_percent(k)/100 ...
+            *(44/M_exhaust)*exhaustFlow*3600/Pind;
+
+        ISNOx = info.NOx_ppm(k)*1e-6 ...
+            *(M_NO2/M_exhaust)*exhaustFlow*3600/Pind;
+
+        lambda = (airFlow/fuelFlow)/info.AFR_stoich;
+
+        K(row,:) = [Wnet Wgross IMEPnet IMEPgross COV ...
+            Pind efficiency ISFC ISCO2 ISNOx lambda ...
+            fuelFlow airFlow Wnet-Wgross CO2_balance ISCO2_analyser];
+
+        %% Error bars (Step1_RandomError, Step2_MeasurementError, Step3_Propagation)
+        % Two estimates of the random error of the mean are made:
+        %   simple: std/sqrt(N), only valid for independent values
+        %   block:  split the values into nBlocks blocks, average each block,
+        %           error = std(block means)/sqrt(nBlocks). Also valid when the
+        %           values drift or oscillate (the fuel flow readings do).
+        % The larger of the two is used. All errors are in % of the mean.
+        [~,~,W_simple,W_block] = BlockError(cycleW,nBlocks);
+        [~,~,Fuel_simple,Fuel_block] = BlockError(Slow(:,1),nBlocks);
+        W_random = max(W_simple,W_block);
+        Fuel_random = max(Fuel_simple,Fuel_block);
+
+        % Measurement error of every input, combined with the random error:
+        %     total = sqrt(random^2 + measurement^2)
+        W_total = sqrt(W_random^2 + pressureGain^2);
+        Fuel_total = sqrt(Fuel_random^2 + fuelFlowAccuracy^2);
+        NOx_pct = max(NOxAbsAccuracy, NOxRelAccuracy/100*info.NOx_ppm(k))/info.NOx_ppm(k)*100;
+
+        % For products and divisions the relative errors add in quadrature:
+        %   K = A*B/C  ->  dK/K = sqrt((dA/A)^2 + (dB/B)^2 + (dC/C)^2)
+        % For the sum m_air + m_fuel the absolute errors add in quadrature.
+
+        % Relative errors [%]
+        eP = sqrt(W_total^2 + Rpm_pct^2);
+        eEta = sqrt(eP^2 + Fuel_total^2 + LHVerror^2);
+        eIsfc = sqrt(Fuel_total^2 + eP^2);
+        eIsCO2 = sqrt(Fuel_total^2 + carbonError^2 + eP^2);
+
+        dAir = Air_pct/100*airFlow;
+        dFuel = Fuel_total/100*fuelFlow;
+        eExh = sqrt(dAir^2 + dFuel^2)/exhaustFlow*100;
+        eIsNOx = sqrt(NOx_pct^2 + eExh^2 + eP^2);
+
+        % Error budget of eta_i: share of each input in the total (squares add up)
+        budget = [W_total^2, Rpm_pct^2, Fuel_total^2, LHVerror^2]/eEta^2*100;
+
+        E(row,:) = [eEta/100*efficiency, eIsfc/100*ISFC, eIsCO2/100*ISCO2, ...
+            eIsNOx/100*ISNOx, budget];
+
+        %% Heat release and CA10/50/90 (Smoothing.m)
+        pMeanBar = mean(pRaw,2);
+
+        % Preliminary pressure correction
+        intakePart = (ca >= -180) & (ca <= -160);
+        correction = pIntake - mean(pMeanBar(intakePart));
+
+        pBar = pMeanBar + correction;
+        pSm = pBar*1e5;
+
+        dV = gradient(V, step);
+
+        for j = 1:length(windows)
+
+            pSmooth = movmean(pSm, windows(j));
+            dp = gradient(pSmooth, step);
+
+            % Apparent rate of heat release [J/deg]
+            aROHR = gamma/(gamma-1)*pSmooth.*dV ...
+                  + V/(gamma-1).*dp;
+
+            use = (ca >= combStart) & (ca <= combEnd);
+
+            caComb = ca(use);
+            q = aROHR(use);
+
+            % Cumulative positive heat release
+            Qcum = cumtrapz(caComb, max(q, 0));
+
+            CA10 = caComb(find(Qcum >= 0.10*Qcum(end), 1));
+            CA50 = caComb(find(Qcum >= 0.50*Qcum(end), 1));
+            CA90 = caComb(find(Qcum >= 0.90*Qcum(end), 1));
+
+            allCA50(row,j) = CA50;
+
+            if j == mainWindow
+                C(row,1:3) = [CA10 CA50 CA90];
+                qMain = q;
+                QcumMain = Qcum;
+            end
+        end
+
+        %% SOI, SOC and ignition delay (InjectionTimeAnalysis_full.m)
+        % SOI of the average cycle
+        SOImeas = NaN;
+        if size(Fast,2) >= 3
+            injection = mean(reshape(Fast(:,3),N,nCycles),2);
+            iSOI = find(injection > injectionThreshold, 1);
+            if ~isempty(iSOI)
+                SOImeas = ca(iSOI);
+            end
+        end
+
+        % Project Handbook p.15:
+        %   aROHR = gamma/(gamma-1) * p * dV/dCA  +  1/(gamma-1) * V * dp/dCA
+        % We use a constant gamma (simple version, as in Figure 2.7 of the handbook).
+        p_Pa = pMeanBar*1e5;
+        % Derivatives with a simple difference: (next value - previous value) / (2 steps)
+        dV_dCA = zeros(N,1);
+        dp_dCA = zeros(N,1);
+        dV_dCA(2:N-1) = (V(3:N) - V(1:N-2))/(2*step);
+        dp_dCA(2:N-1) = (p_Pa(3:N) - p_Pa(1:N-2))/(2*step);
+        aROHRraw = gamma/(gamma-1)*p_Pa.*dV_dCA + 1/(gamma-1)*V.*dp_dCA;
+
+        % Before combustion aROHR is close to zero (only a bit of noise).
+        % When the fuel ignites, aROHR shoots up. SOC = the first angle after SOI
+        % where aROHR rises above 10% of its highest value (so above the noise).
+        % Changed: the peak is searched between SOI and combEnd, because on the
+        % lab data the highest aROHR of the whole cycle is valve noise.
+        search = find(ca > SOImeas & ca <= combEnd);
+        SOC = NaN;
+        if ~isempty(search)
+            [aROHR_peak, index_peak] = max(aROHRraw(search));
+            iSOC = find(aROHRraw(search(1:index_peak)) > 0.1*aROHR_peak, 1);
+            if ~isempty(iSOC)
+                SOC = ca(search(iSOC));
+            end
+        end
+
+        % Ignition delay
+        Ignition_delay_deg = SOC - SOImeas;                             % [deg]
+
+        C(row,4:6) = [SOImeas SOC Ignition_delay_deg];
+
+        %% Save run info
+        runSet(row) = info.name;
+        runFuel(row) = info.label;
+        runFile(row) = info.files{k};
+        runSOI(row) = info.SOI(k);
+        runLoad(row) = info.Load(k);
+        M(row,:) = [info.IMEP_screen(k) info.CO2_percent(k) info.NOx_ppm(k) ...
+            info.Lambda_analyser(k) info.FSN(k)];
+
+        fprintf('%-6g/ %-4g IMEP %5.2f bar  eta %5.1f +- %4.1f %%  ISNOx %5.2f +- %4.2f g/kWh  CA50 %5.1f  SOI %6.1f  SOC %5.1f\n', ...
+            info.SOI(k),info.Load(k),IMEPnet,efficiency,E(row,1),ISNOx,E(row,4), ...
+            C(row,2),SOImeas,SOC);
+
+        % Keep the curves of the example run for the figures
+        if strcmp(info.name,exampleSet) && info.Load(k)==exampleLoad && info.SOI(k)==exampleSOI
+            ex.ca = ca; ex.pBar = pBar; ex.V = V;
+            ex.caComb = caComb; ex.q = qMain; ex.Qcum = QcumMain;
+            ex.CA = C(row,:);
+            ex.title = sprintf('%s, SOI %g, %g bar',info.label,info.SOI(k),info.Load(k));
+        end
+    end
+end
+
+%% Results table
+T = array2table(K,'VariableNames', ...
+    {'Wnet_J','Wgross_J','IMEP_net_bar','IMEP_gross_bar', ...
+     'COV_percent','Pind_kW','Efficiency_percent','ISFC_g_kWh', ...
+     'ISCO2_g_kWh','ISNOx_g_kWh','Lambda_flows', ...
+     'FuelFlow_g_s','AirFlow_g_s','PumpingWork_J', ...
+     'CO2_balance_percent','ISCO2_analyser_g_kWh'});
+
+T = addvars(T,runSet,runFuel,runFile,runSOI,runLoad,'Before',1, ...
+    'NewVariableNames',{'Set','Fuel','File','SOI','TargetIMEP'});
+
+T.dEfficiency = E(:,1);
+T.dISFC = E(:,2);
+T.dISCO2 = E(:,3);
+T.dISNOx = E(:,4);
+T.Budget_Work_pct = E(:,5);
+T.Budget_Rpm_pct = E(:,6);
+T.Budget_Fuel_pct = E(:,7);
+T.Budget_LHV_pct = E(:,8);
+
+T.CA10_deg = C(:,1);
+T.CA50_deg = C(:,2);
+T.CA90_deg = C(:,3);
+T.SOI_measured_deg = C(:,4);
+T.SOC_deg = C(:,5);
+T.IgnitionDelay_deg = C(:,6);
+% Degrees per second = RPM/60 * 360 = 6*RPM  ->  time [s] = degrees / (6*RPM)
+T.IgnitionDelay_ms = C(:,6)/(6*RPM)*1000;
+
+T.IMEP_screen = M(:,1);
+T.CO2_analyser = M(:,2);
+T.NOx_ppm = M(:,3);
+T.Lambda_analyser = M(:,4);
+T.FSN = M(:,5);
+
+%% Error analysis (EngineKPIs.m)
+T.IMEP_difference = K(:,3)-M(:,1);
+T.Lambda_difference_percent = (M(:,4)-K(:,11))./K(:,11)*100;
+T.CO2_difference_percent = (M(:,2)-K(:,15))./K(:,15)*100;
+T.Efficiency_difference_pp = K(:,7).*(1-K(:,2)./K(:,1));
+
+fprintf('\nAverage absolute IMEP difference: %.3f bar\n', ...
+    mean(abs(T.IMEP_difference),'omitnan'));
+fprintf('Average absolute lambda difference: %.2f %%\n', ...
+    mean(abs(T.Lambda_difference_percent),'omitnan'));
+fprintf('Average absolute CO2 difference: %.2f %%\n', ...
+    mean(abs(T.CO2_difference_percent),'omitnan'));
+
+writetable(T,fullfile(resultsFolder,'EngineAnalysis_results.csv'));
+
+%% Graph settings
+% Figures are not shown, only saved in results/figures (one graph per file)
+figureFolder = fullfile(resultsFolder,'figures');
+if ~exist(figureFolder,'dir')
+    mkdir(figureFolder);
+end
+set(0,'DefaultFigureVisible','off');
+
+colors = lines(nSets);
+markers = {'o','s','^','d','v','>','<'};
+
+fuelNames = {sets.label};
+setNames = {sets.name};
+
+values = [K(:,7),K(:,8),K(:,9),K(:,10)];
+errors = E(:,1:4);
+
+titles = {'Indicated efficiency','Specific fuel consumption', ...
+          'Specific CO2 emissions','Specific NOx emissions'};
+
+units = {'Efficiency [%]','ISFC [g/kWh]','ISCO2 [g/kWh]','ISNOx [g/kWh]'};
+
+kpiFiles = {'efficiency','ISFC','ISCO2','ISNOx'};
+
+%% KPIs against load, with error bars
+for j = 1:4
+    fig = figure;
+    hold on;
+    for s = 1:nSets
+        in = strcmp(runSet,setNames{s});
+        errorbar(K(in,3),values(in,j),errors(in,j),markers{s}, ...
+            'Color',colors(s,:),'MarkerFaceColor',colors(s,:));
+    end
+    xlabel('Net IMEP [bar]');
+    ylabel(units{j});
+    title(titles{j});
+    legend(fuelNames,'Location','best');
+    grid on;
+    SaveFigure(fig,figureFolder,['load_' kpiFiles{j}]);
+end
+
+%% Injection timing at 1.5 and 3 bar
+sweepLoads = [1.5 3];
+sweepValues = [K(:,7),K(:,10),M(:,5),C(:,2)];
+sweepErrors = [E(:,1),E(:,4),NaN(nTotal,2)];
+sweepTitles = {'Indicated efficiency','Specific NOx emissions','Smoke number','Combustion phasing'};
+sweepUnits = {'Efficiency [%]','ISNOx [g/kWh]','FSN [-]','CA50 [deg after TDC]'};
+sweepFiles = {'efficiency','ISNOx','FSN','CA50'};
+
+for f = 1:2
+    for j = 1:4
+        fig = figure;
+        hold on;
+        for s = 1:nSets
+            in = find(strcmp(runSet,setNames{s}) & runLoad == sweepLoads(f));
+            [~,order] = sort(runSOI(in));
+            in = in(order);
+            errorbar(runSOI(in),sweepValues(in,j),sweepErrors(in,j),['-' markers{s}], ...
+                'Color',colors(s,:),'MarkerFaceColor',colors(s,:));
+        end
+        xlabel('SOI [deg before TDC]');
+        ylabel(sweepUnits{j});
+        title(sprintf('%s at %g bar',sweepTitles{j},sweepLoads(f)));
+        legend(fuelNames,'Location','best');
+        grid on;
+        SaveFigure(fig,figureFolder,sprintf('SOI_%gbar_%s',sweepLoads(f),sweepFiles{j}));
+    end
+end
+
+%% Pressure, pV diagram and heat release of one run
+fig = figure;
+plot(ex.ca,ex.pBar);
+xlim([-180 180]);
+xlabel('Crank angle [deg]');
+ylabel('Pressure [bar]');
+title(['Cylinder pressure - ' ex.title]);
+grid on;
+SaveFigure(fig,figureFolder,'example_pressure');
+
+fig = figure;
+loglog(ex.V*1e6,ex.pBar);
+xlabel('Volume [cm^3]');
+ylabel('Pressure [bar]');
+title(['pV diagram (log-log) - ' ex.title]);
+grid on;
+SaveFigure(fig,figureFolder,'example_pV_loglog');
+
+fig = figure;
+plot(ex.caComb,ex.q);
+xline(ex.CA(4),'--','SOI');
+xline(ex.CA(5),'--','SOC');
+xline(ex.CA(2),'--','CA50');
+xlabel('Crank angle [deg]');
+ylabel('aROHR [J/deg]');
+title(['Apparent rate of heat release - ' ex.title]);
+grid on;
+SaveFigure(fig,figureFolder,'example_heat_release_rate');
+
+fig = figure;
+plot(ex.caComb,ex.Qcum/ex.Qcum(end));
+xline(ex.CA(1),':','CA10');
+xline(ex.CA(2),':','CA50');
+xline(ex.CA(3),':','CA90');
+xlabel('Crank angle [deg]');
+ylabel('Normalised heat release [-]');
+title(['Cumulative heat release - ' ex.title]);
+grid on;
+SaveFigure(fig,figureFolder,'example_cumulative_heat_release');
+
+%% CA50 for different smoothing windows (Smoothing.m)
+fig = figure;
+hold on;
+in = find(strcmp(runSet,exampleSet));
+for k = 1:length(in)
+    plot(windows,allCA50(in(k),:),'-o');
+end
+xlabel('Smoothing window [points]');
+ylabel('CA50 [deg after TDC]');
+title(sprintf('CA50 against smoothing window (%s)',exampleSet));
+legend(compose('%g / %g',runSOI(in),runLoad(in)),'Location','best');
+grid on;
+SaveFigure(fig,figureFolder,'smoothing_CA50');
+
+%% Measurement comparison (EngineKPIs.m)
+calculated = [K(:,3),K(:,11),K(:,15),K(:,1)];
+reference = [M(:,1),M(:,4),M(:,2),K(:,2)];
+
+errorTitles = {'IMEP comparison','Lambda comparison','CO2 comparison','Net and gross work'};
+errorUnits = {'IMEP [bar]','Lambda [-]','CO2 [vol. %]','Work [J]'};
+xNames = {'Calculated','Calculated','Calculated','Net'};
+yNames = {'Measured','Measured','Measured','Gross'};
+errorFiles = {'IMEP','lambda','CO2','net_gross_work'};
+
+for j = 1:4
+    fig = figure;
+    hold on;
+    for s = 1:nSets
+        in = strcmp(runSet,setNames{s});
+        plot(calculated(in,j),reference(in,j),markers{s},'Color',colors(s,:));
+    end
+    lim = [min([calculated(:,j);reference(:,j)]) max([calculated(:,j);reference(:,j)])];
+    plot(lim,lim,'k:');
+    xlabel([xNames{j} ' ' errorUnits{j}]);
+    ylabel([yNames{j} ' ' errorUnits{j}]);
+    title(errorTitles{j});
+    legend(fuelNames,'Location','best');
+    axis square;
+    grid on;
+    SaveFigure(fig,figureFolder,['comparison_' errorFiles{j}]);
+end
+
+%% Error budget of the efficiency (Step3_Propagation.m)
+fig = figure;
+in = find(strcmp(runSet,exampleSet));
+bar(E(in,5:8),'stacked');
+set(gca,'XTick',1:length(in),'XTickLabel',compose('%g / %g',runSOI(in),runLoad(in)));
+ylim([0 100]);
+xlabel('SOI [deg bTDC] / IMEP [bar]');
+ylabel('Share of total error [%]');
+title(sprintf('Error budget of indicated efficiency (%s)',exampleSet));
+legend({'Work (pressure)','Engine speed','Fuel flow','LHV'},'Location','eastoutside');
+grid on;
+SaveFigure(fig,figureFolder,'error_budget');
+
+set(0,'DefaultFigureVisible','on');
+fprintf('\nFinished. Results saved in %s\n',resultsFolder);
+
+%% Local functions
+function [m,s,semSimple,semBlock] = BlockError(x,nBlocks)
+% Mean of x, and std / simple error / block error in % of the mean.
+x = x(:);
+n = length(x);
+m = mean(x);
+s = std(x)/m*100;
+semSimple = std(x)/sqrt(n)/m*100;
+
+blockLength = floor(n/nBlocks);
+blockMeans = zeros(nBlocks,1);
+for b = 1:nBlocks
+    idx = (b-1)*blockLength+1 : b*blockLength;
+    blockMeans(b) = mean(x(idx));
+end
+semBlock = std(blockMeans)/sqrt(nBlocks)/m*100;
+end
+
+function SaveFigure(fig,folder,name)
+% Save one figure as PNG and close it
+exportgraphics(fig,fullfile(folder,[name '.png']),'Resolution',300);
+close(fig);
+end
