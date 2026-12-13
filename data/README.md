@@ -28,7 +28,3 @@ Photos of the exhaust gas analyser, same folder names as above.
 ## calibration/
 
 Coriolis calibration data, used for the air flow error.
-
-## course_example/
-
-Example files from the course (not used by the code).
