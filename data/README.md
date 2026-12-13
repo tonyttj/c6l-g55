@@ -1,6 +1,6 @@
 # Engine data
 
-All runs: Engine 1, 1500 rpm. Load = IMEP [bar], SOI = start of injection [deg before TDC].
+All runs at 1500 rpm, Engine 1 unless stated. Load = IMEP [bar], SOI = start of injection [deg before TDC].
 
 ## measurements/
 
@@ -17,6 +17,7 @@ One folder per test day (`Group_Fuel_Engine_Date`). Each run has two files:
 | G55_B7-OME8_Engine1_2026-12-09 | B7 + 8 vol% OME3 | 6 |
 | G55_VPower_Engine1_2026-12-10 | Shell V-Power | none yet |
 | G21_HVO_Engine1_2026-11-26 | HVO (from group 21) | 8 |
+| G3_B7-OME25_Engine2_2026-12-03 | B7 + 25 vol% OME3 (group 3, Engine 2) | 11 (air flow not measured; analyser values in emissions.csv) |
 
 On 2 Dec the wrong fuel was typed in the lab, so those files were renamed. The old names are in `ORIGINAL_FILENAMES.csv`.
 
