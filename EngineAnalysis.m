@@ -46,14 +46,18 @@ injectionThreshold = 5;     % [-]
 pegHalfWidth = 5;     % pegging uses the points iBDC-5 ... iBDC+5 (11 points)
 nBlocks      = 5;     % number of blocks for the block method (random error)
 
-%% Pressure sensor (Sensata CPS datasheet)
+%% Pressure sensor 
 % Vout = (0.115 + 0.0035*P)*Vs, accuracy tolerance +-2 %Vs at 220 bar.
 pSensorAccuracy    = 2;       % [%Vs] at full scale
 pSensorSensitivity = 0.35;    % [%Vs per bar]
 pSensorFullScale   = 220;     % [bar]
 
-%% Fuel flow sensor
-fuelFlowAccuracy = 1.0;       % [%] PLACEHOLDER, datasheet not available yet
+%% Fuel flow sensor (course announcement, 17 Dec)
+% Engine 1: Micro Motion CMF025, zero stability 0.027 kg/h, accuracy 0.1 %
+% Engine 2: Micro Motion DH025,  zero stability 0.16 kg/h,  accuracy 0.15 %
+% Error per run: sqrt(accuracy^2 + (zero stability / mean fuel flow)^2) [%]
+fuelZeroStability = [0.027 0.16]/3.6;   % [g/s] Engine 1, Engine 2
+fuelFlowAccuracy  = [0.1 0.15];         % [%]   Engine 1, Engine 2
 
 %% Airflow: calibration fit (Corioli_calibration_data_final.xlsx, Canvas)
 airFit     = [-1.6631e-06 0.0099246 -2.659];  % [g/s] 2nd-order polynomial in rpm
@@ -64,9 +68,11 @@ airFitRMSE = 0.158;                           % [g/s] RMSE of the fit
 NOxAbsAccuracy = 25;          % [ppm]
 NOxRelAccuracy = 5;           % [% of reading]
 
-% LHV and carbon fraction errors (FuelProperties.csv: "Errors are placeholders.")
-LHVerror = 1;                 % [%]
-carbonError = 1;              % [%]
+% Fuel property errors per fuel: sets(k).LHVerror and sets(k).carbonError
+% Unit: percent of the value (1.0 = 1 %), one standard deviation.
+% Filled in: HVO LHV 0.31 % (David, SSA 7, triangular method).
+% All others are PLACEHOLDERS (1 %, from Tymek). To fill one in, replace the
+% number in that fuel's block below (lines marked TO FILL IN).
 
 %% Molar masses
 M_exhaust = 28.9;             % exhaust gas, taken as air [g/mol]
@@ -96,13 +102,15 @@ sets(k).files = {'20261123_0000000_B7_21_1,5_1','20261123_0000001_B7_17_1,5_1', 
 sets(k).SOI = [21 17 14 17 14 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 43e6;
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: B7 diesel LHV error, e.g. David's method
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.858;
 sets(k).AFR_stoich = 14.50;
 sets(k).IMEP_screen = [1.53 1.59 1.35 3.10 3.00 NaN]';
 sets(k).CO2_percent = [2.01 1.87 2.00 3.13 3.21 4.26]';
 sets(k).NOx_ppm = [280 182 145 369 312 398]';
 sets(k).Lambda_analyser = [6.975 7.451 7.002 4.446 NaN 3.259]';
-sets(k).FSN = [0.070 0.150 0.150 0.060 NaN 0.130]';
+sets(k).FSN = [0.070 0.150 0.150 0.060 0.090 0.130]';
 
 % Group 55 - B7 + 12.5% OME, 2 Dec (Engine 1)
 k = k+1;
@@ -116,6 +124,8 @@ sets(k).files = {'20261202_0000002_B7-OME12.5_1500RPM_1.5_14', ...
 sets(k).SOI = [14 17 21 14 17 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 39.47e6;
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 12.5 vol% OME blend (David's method)
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.796;
 sets(k).AFR_stoich = 13.27;
 sets(k).IMEP_screen = NaN(6,1);
@@ -136,6 +146,8 @@ sets(k).files = {'20261209_0000000_OME_92_8_1500RPM_1.5_14', ...
 sets(k).SOI = [14 17 21 14 17 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 40.72e6;
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 8 vol% OME blend (David's method)
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.818;
 sets(k).AFR_stoich = 13.71;
 sets(k).IMEP_screen = [1.50 1.55 1.50 2.97 2.99 4.56]';
@@ -155,6 +167,8 @@ sets(k).files = {'20261126_0000025_1.5bar14','20261126_0000028_1.5bar15', ...
 sets(k).SOI = [14 15 17 14 15 17 14 15]';
 sets(k).Load = [1.5 1.5 1.5 3 3 3 4.5 4.5]';
 sets(k).LHV = 44.1e6;
+sets(k).LHVerror = 0.31;          % [%] HVO LHV error, David (SSA 7)
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.842;
 sets(k).AFR_stoich = 15.13;
 sets(k).IMEP_screen = NaN(8,1);
@@ -178,16 +192,45 @@ sets(k).files = {'20261203_0000001_OME25_1500RPM_IMEP1.5_14','20261203_0000002_O
 sets(k).SOI = [14 16 18 20 14 16 18 20 14 16 18]';
 sets(k).Load = [1.5 1.5 1.5 1.5 3 3 3 3 4.5 4.5 4.5]';
 sets(k).LHV = 36.12e6;
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 25 vol% OME blend (David's method)
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.737;
 sets(k).AFR_stoich = 12.11;
 sets(k).IMEP_screen = NaN(11,1);
 sets(k).CO2_percent = [1.38 1.40 1.35 1.29 2.36 2.32 2.20 2.26 3.33 3.33 3.39]';
 sets(k).NOx_ppm = [61 71 88 103 165 196 227 287 283 329 407]';
-sets(k).Lambda_analyser = [NaN NaN NaN NaN 6.067 6.142 6.501 6.314 4.311 4.324 4.255]';
+% 1.5 bar: analyser lambda out of range, so lambda calculated from the measured
+% CO2, CO, HC and O2 with the analyser's own formula (Brettschneider, diesel
+% settings); this formula gives the analyser's 3 and 4.5 bar values within 0.1%
+sets(k).Lambda_analyser = [10.31 10.15 10.50 10.95 6.067 6.142 6.501 6.314 4.311 4.324 4.255]';
 sets(k).FSN = [0.10 0.10 0.08 0.07 0.13 0.11 0.09 0.07 0.21 0.21 0.19]';
 sets(k).AirFromLambda = true;
 
-% V-Power, 10 Dec: add a block here when the data is in
+% Group 51 - Shell V-Power, 11 Dec (Engine 1), class data
+% Files named B7V5. Run 0 has no SOI in its name: SOI 14 (analyser photo).
+% Run 4 (1.5 bar SOI 14 repeat) left out: group 51 crossed out its photo.
+% FSN of runs 0 and 1 read 0.000 (smoke meter not measuring yet): NaN.
+% Fuel properties assumed equal to B7 (no V-Power datasheet).
+k = k+1;
+sets(k).name = 'G51_VPower';
+sets(k).label = 'V-Power';
+sets(k).folder = 'G51_VPower_Engine1_2026-12-11';
+sets(k).files = {'20261211_0000000_B7V5_1500RPM_IMEP1-5','20261211_0000001_B7V5_1500RPM_IMEP1-5_SOI_16', ...
+    '20261211_0000002_B7V5_1500RPM_IMEP1-5_SOI_18','20261211_0000003_B7V5_1500RPM_IMEP1-5_SOI_21', ...
+    '20261211_0000005_B7V5_1500RPM_IMEP3_SOI_14','20261211_0000006_B7V5_1500RPM_IMEP3_SOI_16', ...
+    '20261211_0000007_B7V5_1500RPM_IMEP3_SOI_18','20261211_0000008_B7V5_1500RPM_IMEP4-5_SOI_14'};
+sets(k).SOI = [14 16 18 21 14 16 18 14]';
+sets(k).Load = [1.5 1.5 1.5 1.5 3 3 3 4.5]';
+sets(k).LHV = 43e6;
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: V-Power LHV error (no datasheet yet)
+sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
+sets(k).Carbon_fraction = 0.858;
+sets(k).AFR_stoich = 14.50;
+sets(k).IMEP_screen = NaN(8,1);
+sets(k).CO2_percent = [1.78 1.82 1.89 1.77 3.16 3.15 3.20 4.62]';
+sets(k).NOx_ppm = [128 158 209 260 316 375 476 546]';
+sets(k).Lambda_analyser = [7.717 7.573 7.324 7.763 4.399 4.425 4.361 3.015]';
+sets(k).FSN = [NaN NaN 0.110 0.070 0.090 0.080 0.080 0.130]';
 
 nSets = length(sets);
 
@@ -339,7 +382,10 @@ for s = 1:nSets
         % Measurement error of every input, combined with the random error:
         %     total = sqrt(random^2 + measurement^2)
         W_total = sqrt(W_random^2 + pressureGain^2);
-        Fuel_total = sqrt(Fuel_random^2 + fuelFlowAccuracy^2);
+        engine = 1 + contains(info.folder,'Engine2');   % engine from the folder name
+        fuelMeter_pct = sqrt(fuelFlowAccuracy(engine)^2 + ...
+            (fuelZeroStability(engine)/fuelFlow*100)^2);
+        Fuel_total = sqrt(Fuel_random^2 + fuelMeter_pct^2);
         NOx_pct = max(NOxAbsAccuracy, NOxRelAccuracy/100*info.NOx_ppm(k))/info.NOx_ppm(k)*100;
 
         % For products and divisions the relative errors add in quadrature:
@@ -348,9 +394,10 @@ for s = 1:nSets
 
         % Relative errors [%]
         eP = sqrt(W_total^2 + Rpm_pct^2);
-        eEta = sqrt(eP^2 + Fuel_total^2 + LHVerror^2);
+        eLHV = sets(s).LHVerror;
+        eEta = sqrt(eP^2 + Fuel_total^2 + eLHV^2);
         eIsfc = sqrt(Fuel_total^2 + eP^2);
-        eIsCO2 = sqrt(Fuel_total^2 + carbonError^2 + eP^2);
+        eIsCO2 = sqrt(Fuel_total^2 + sets(s).carbonError^2 + eP^2);
 
         dAir = Air_pct/100*airFlow;
         dFuel = Fuel_total/100*fuelFlow;
@@ -358,7 +405,7 @@ for s = 1:nSets
         eIsNOx = sqrt(NOx_pct^2 + eExh^2 + eP^2);
 
         % Error budget of eta_i: share of each input in the total (squares add up)
-        budget = [W_total^2, Rpm_pct^2, Fuel_total^2, LHVerror^2]/eEta^2*100;
+        budget = [W_total^2, Rpm_pct^2, Fuel_total^2, eLHV^2]/eEta^2*100;
 
         E(row,:) = [eEta/100*efficiency, eIsfc/100*ISFC, eIsCO2/100*ISCO2, ...
             eIsNOx/100*ISNOx, budget];
@@ -569,6 +616,9 @@ for j = 1:4
     SaveFigure(fig,figureFolder,['load_' kpiFiles{j}]);
 end
 
+%% Fuels with runs at the selected load
+atLoad = arrayfun(@(s) any(strcmp(runSet,setNames{s}) & sel),1:nSets);
+
 %% Injection timing at the selected load
 sweepValues = [K(:,7),K(:,10),M(:,5),C(:,2),C(:,6)/(6*RPM)*1000,ISsoot];
 sweepErrors = [E(:,1),E(:,4),NaN(nTotal,4)];
@@ -579,7 +629,7 @@ sweepFiles = {'efficiency','ISNOx','FSN','CA50','ignition_delay','ISsoot'};
 for j = 1:length(sweepFiles)
     fig = figure;
     hold on;
-    for s = 1:nSets
+    for s = find(atLoad)
         in = find(strcmp(runSet,setNames{s}) & sel);
         [~,order] = sort(runSOI(in));
         in = in(order);
@@ -589,7 +639,7 @@ for j = 1:length(sweepFiles)
     xlabel('SOI [deg before TDC]');
     ylabel(sweepUnits{j});
     title(sprintf('%s at %g bar',sweepTitles{j},selectedLoad));
-    legend(fuelNames,'Location','best');
+    legend(fuelNames(atLoad),'Location','best');
     grid on;
     SaveFigure(fig,figureFolder,sprintf('SOI_%gbar_%s',selectedLoad,sweepFiles{j}));
 end
@@ -614,7 +664,7 @@ SaveFigure(fig,figureFolder,'B7_efficiency_all_loads');
 %% Efficiency against combustion phasing (CA50) at the selected load
 fig = figure;
 hold on;
-for s = 1:nSets
+for s = find(atLoad)
     in = find(strcmp(runSet,setNames{s}) & sel);
     [~,order] = sort(C(in,2));
     in = in(order);
@@ -624,7 +674,7 @@ end
 xlabel('CA50 [deg after TDC]');
 ylabel('Efficiency [%]');
 title(sprintf('Indicated efficiency against CA50 at %g bar',selectedLoad));
-legend(fuelNames,'Location','best');
+legend(fuelNames(atLoad),'Location','best');
 grid on;
 SaveFigure(fig,figureFolder,sprintf('CA50_%gbar_efficiency',selectedLoad));
 
@@ -700,14 +750,20 @@ SaveFigure(fig,figureFolder,'example_cumulative_heat_release');
 %% CA50 for different smoothing windows (Smoothing.m)
 fig = figure;
 hold on;
-in = find(strcmp(runSet,exampleSet) & sel);
-for k = 1:length(in)
-    plot(windows,allCA50(in(k),:),'-o');
+% One run per fuel: selected load, SOI = exampleSOI
+oneRun = NaN(1,nSets);
+for s = find(atLoad)
+    i = find(strcmp(runSet,setNames{s}) & sel & runSOI == exampleSOI,1);
+    if ~isempty(i), oneRun(s) = i; end
+end
+hasRun = ~isnan(oneRun);
+for s = find(hasRun)
+    plot(windows,allCA50(oneRun(s),:),['-' markers{s}],'Color',colors(s,:));
 end
 xlabel('Smoothing window [points]');
 ylabel('CA50 [deg after TDC]');
-title(sprintf('CA50 against smoothing window (%s)',exampleSet),'Interpreter','none');
-legend(compose('%g / %g',runSOI(in),runLoad(in)),'Location','best');
+title(sprintf('CA50 against smoothing window, SOI %g, %g bar',exampleSOI,selectedLoad));
+legend(fuelNames(hasRun),'Location','best');
 grid on;
 SaveFigure(fig,figureFolder,'smoothing_CA50');
 
@@ -721,16 +777,21 @@ xNames = {'Calculated','Calculated','Calculated','Net'};
 yNames = {'Measured','Measured','Measured','Gross'};
 errorFiles = {'IMEP','lambda','CO2','net_gross_work'};
 
-for j = 1:4
+% IMEP comparison (j = 1) left out: the screen IMEP was only noted for B7 and OME8
+for j = 2:4
     fig = figure;
     hold on;
+    shown = false(1,nSets);   % legend only for fuels with points in this figure
     for s = 1:nSets
         in = strcmp(runSet,setNames{s}) & sel;
         % Engine 2: air flow from lambda, so not in lambda/CO2 comparison
         if sets(s).AirFromLambda && (j == 2 || j == 3)
             in = false(size(in));
         end
-        plot(calculated(in,j),reference(in,j),markers{s},'Color',colors(s,:));
+        if any(in & ~isnan(calculated(:,j)) & ~isnan(reference(:,j)))
+            plot(calculated(in,j),reference(in,j),markers{s},'Color',colors(s,:));
+            shown(s) = true;
+        end
     end
     use = sel;
     if j == 2 || j == 3
@@ -741,7 +802,7 @@ for j = 1:4
     xlabel([xNames{j} ' ' errorUnits{j}]);
     ylabel([yNames{j} ' ' errorUnits{j}]);
     title(errorTitles{j});
-    legend(fuelNames,'Location','best');
+    legend([fuelNames(shown) {'1:1 line'}],'Location','best');
     axis square;
     grid on;
     SaveFigure(fig,figureFolder,['comparison_' errorFiles{j}]);
@@ -749,13 +810,12 @@ end
 
 %% Error budget of the efficiency (Step3_Propagation.m)
 fig = figure;
-in = find(strcmp(runSet,exampleSet) & sel);
+in = oneRun(hasRun);
 bar(E(in,5:8),'stacked');
-set(gca,'XTick',1:length(in),'XTickLabel',compose('%g / %g',runSOI(in),runLoad(in)));
+set(gca,'XTick',1:length(in),'XTickLabel',fuelNames(hasRun),'XTickLabelRotation',20);
 ylim([0 100]);
-xlabel('SOI [deg bTDC] / IMEP [bar]');
 ylabel('Share of total error [%]');
-title(sprintf('Error budget of indicated efficiency (%s)',exampleSet),'Interpreter','none');
+title(sprintf('Error budget of indicated efficiency, SOI %g, %g bar',exampleSOI,selectedLoad));
 legend({'Work (pressure)','Engine speed','Fuel flow','LHV'},'Location','eastoutside');
 grid on;
 SaveFigure(fig,figureFolder,'error_budget');
