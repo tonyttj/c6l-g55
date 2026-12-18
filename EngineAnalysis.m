@@ -68,11 +68,14 @@ airFitRMSE = 0.158;                           % [g/s] RMSE of the fit
 NOxAbsAccuracy = 25;          % [ppm]
 NOxRelAccuracy = 5;           % [% of reading]
 
-% Fuel property errors per fuel: sets(k).LHVerror and sets(k).carbonError
-% Unit: percent of the value (1.0 = 1 %), one standard deviation.
-% Filled in: HVO LHV 0.31 % (David, SSA 7, triangular method).
-% All others are PLACEHOLDERS (1 %, from Tymek). To fill one in, replace the
-% number in that fuel's block below (lines marked TO FILL IN).
+% Fuel heating value (LHV) error per fuel: sets(k).LHVerror
+% Unit: percent of the LHV (1.0 = 1 %), one standard deviation.
+% B7 is the reference fuel: its LHV error is set to 0 on purpose (David), so
+% the error bars of the other fuels are relative to B7.
+% Filled in: HVO 0.31 % (David, SSA 7, triangular method).
+% Still PLACEHOLDERS (1 %): OME8, OME12.5 and V-Power. To fill one in, replace
+% the number on the line marked TO FILL IN in that fuel's block below.
+% The carbon fraction error is not included (group decision, 18 Dec).
 
 %% Molar masses
 M_exhaust = 28.9;             % exhaust gas, taken as air [g/mol]
@@ -102,8 +105,7 @@ sets(k).files = {'20261123_0000000_B7_21_1,5_1','20261123_0000001_B7_17_1,5_1', 
 sets(k).SOI = [21 17 14 17 14 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 43e6;
-sets(k).LHVerror = 1.0;           % [%] TO FILL IN: B7 diesel LHV error, e.g. David's method
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
+sets(k).LHVerror = 0;             % [%] reference fuel, set to 0 on purpose
 sets(k).Carbon_fraction = 0.858;
 sets(k).AFR_stoich = 14.50;
 sets(k).IMEP_screen = [1.53 1.59 1.35 3.10 3.00 NaN]';
@@ -124,8 +126,7 @@ sets(k).files = {'20261202_0000002_B7-OME12.5_1500RPM_1.5_14', ...
 sets(k).SOI = [14 17 21 14 17 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 39.47e6;
-sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 12.5 vol% OME blend (David's method)
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 12.5 vol% OME blend (PLACEHOLDER)
 sets(k).Carbon_fraction = 0.796;
 sets(k).AFR_stoich = 13.27;
 sets(k).IMEP_screen = NaN(6,1);
@@ -146,8 +147,7 @@ sets(k).files = {'20261209_0000000_OME_92_8_1500RPM_1.5_14', ...
 sets(k).SOI = [14 17 21 14 17 14]';
 sets(k).Load = [1.5 1.5 1.5 3 3 4.5]';
 sets(k).LHV = 40.72e6;
-sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 8 vol% OME blend (David's method)
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 8 vol% OME blend (PLACEHOLDER)
 sets(k).Carbon_fraction = 0.818;
 sets(k).AFR_stoich = 13.71;
 sets(k).IMEP_screen = [1.50 1.55 1.50 2.97 2.99 4.56]';
@@ -168,7 +168,6 @@ sets(k).SOI = [14 15 17 14 15 17 14 15]';
 sets(k).Load = [1.5 1.5 1.5 3 3 3 4.5 4.5]';
 sets(k).LHV = 44.1e6;
 sets(k).LHVerror = 0.31;          % [%] HVO LHV error, David (SSA 7)
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
 sets(k).Carbon_fraction = 0.842;
 sets(k).AFR_stoich = 15.13;
 sets(k).IMEP_screen = NaN(8,1);
@@ -176,35 +175,6 @@ sets(k).CO2_percent = [1.37 1.34 1.32 2.60 2.61 2.63 4.13 4.09]';
 sets(k).NOx_ppm = [101 119 133 247 265 321 450 476]';
 sets(k).Lambda_analyser = [NaN NaN NaN 5.299 5.289 5.233 3.329 3.360]';
 sets(k).FSN = [0.110 0.110 0.100 0.100 0.100 0.080 0.090 0.100]';
-
-% Group 3 - B7 + 25% OME, 3 Dec (Engine 2), class data
-% No air flow sensor on engine 2: air flow from analyser lambda
-k = k+1;
-sets(k).name = 'G3_B7-OME25_E2';
-sets(k).label = 'B7 + 25% OME (Engine 2)';
-sets(k).folder = 'G3_B7-OME25_Engine2_2026-12-03';
-sets(k).files = {'20261203_0000001_OME25_1500RPM_IMEP1.5_14','20261203_0000002_OME25_1500RPM_IMEP1.5_16', ...
-    '20261203_0000003_OME25_1500RPM_IMEP1.5_18','20261203_0000004_OME25_1500RPM_IMEP1.5_20', ...
-    '20261203_0000005_OME25_1500RPM_IMEP3.0_14','20261203_0000006_OME25_1500RPM_IMEP3.0_16', ...
-    '20261203_0000007_OME25_1500RPM_IMEP3.0_18','20261203_0000008_OME25_1500RPM_IMEP3.0_20', ...
-    '20261203_0000009_OME25_1500RPM_IMEP4.5_14','20261203_0000010_OME25_1500RPM_IMEP4.5_16', ...
-    '20261203_0000011_OME25_1500RPM_IMEP4.5_18'};
-sets(k).SOI = [14 16 18 20 14 16 18 20 14 16 18]';
-sets(k).Load = [1.5 1.5 1.5 1.5 3 3 3 3 4.5 4.5 4.5]';
-sets(k).LHV = 36.12e6;
-sets(k).LHVerror = 1.0;           % [%] TO FILL IN: LHV error of the B7 + 25 vol% OME blend (David's method)
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
-sets(k).Carbon_fraction = 0.737;
-sets(k).AFR_stoich = 12.11;
-sets(k).IMEP_screen = NaN(11,1);
-sets(k).CO2_percent = [1.38 1.40 1.35 1.29 2.36 2.32 2.20 2.26 3.33 3.33 3.39]';
-sets(k).NOx_ppm = [61 71 88 103 165 196 227 287 283 329 407]';
-% 1.5 bar: analyser lambda out of range, so lambda calculated from the measured
-% CO2, CO, HC and O2 with the analyser's own formula (Brettschneider, diesel
-% settings); this formula gives the analyser's 3 and 4.5 bar values within 0.1%
-sets(k).Lambda_analyser = [10.31 10.15 10.50 10.95 6.067 6.142 6.501 6.314 4.311 4.324 4.255]';
-sets(k).FSN = [0.10 0.10 0.08 0.07 0.13 0.11 0.09 0.07 0.21 0.21 0.19]';
-sets(k).AirFromLambda = true;
 
 % Group 51 - Shell V-Power, 11 Dec (Engine 1), class data
 % Files named B7V5. Run 0 has no SOI in its name: SOI 14 (analyser photo).
@@ -222,8 +192,7 @@ sets(k).files = {'20261211_0000000_B7V5_1500RPM_IMEP1-5','20261211_0000001_B7V5_
 sets(k).SOI = [14 16 18 21 14 16 18 14]';
 sets(k).Load = [1.5 1.5 1.5 1.5 3 3 3 4.5]';
 sets(k).LHV = 43e6;
-sets(k).LHVerror = 1.0;           % [%] TO FILL IN: V-Power LHV error (no datasheet yet)
-sets(k).carbonError = 1.0;        % [%] TO FILL IN: carbon mass fraction error of this fuel
+sets(k).LHVerror = 1.0;           % [%] TO FILL IN: V-Power LHV error (PLACEHOLDER)
 sets(k).Carbon_fraction = 0.858;
 sets(k).AFR_stoich = 14.50;
 sets(k).IMEP_screen = NaN(8,1);
@@ -233,11 +202,6 @@ sets(k).Lambda_analyser = [7.717 7.573 7.324 7.763 4.399 4.425 4.361 3.015]';
 sets(k).FSN = [NaN NaN 0.110 0.070 0.090 0.080 0.080 0.130]';
 
 nSets = length(sets);
-
-% Other sets: air flow from the sensor
-for s = 1:nSets
-    if isempty(sets(s).AirFromLambda), sets(s).AirFromLambda = false; end
-end
 
 %% Fixed errors (Step2_MeasurementError.m)
 % Pressure sensor: accuracy tolerance treated as a gain error.
@@ -331,11 +295,6 @@ for s = 1:nSets
         fuelFlow = mean(Slow(:,1));
         airFlow = mean(Slow(:,5));
 
-        % Engine 2: no air flow sensor, air flow from the analyser lambda
-        if info.AirFromLambda
-            airFlow = info.Lambda_analyser(k)*info.AFR_stoich*fuelFlow;
-        end
-
         % Power, efficiency and fuel consumption
         Pind = Wnet*RPM/120/1000;
         efficiency = Pind*1000/(fuelFlow/1000*info.LHV)*100;
@@ -397,7 +356,7 @@ for s = 1:nSets
         eLHV = sets(s).LHVerror;
         eEta = sqrt(eP^2 + Fuel_total^2 + eLHV^2);
         eIsfc = sqrt(Fuel_total^2 + eP^2);
-        eIsCO2 = sqrt(Fuel_total^2 + sets(s).carbonError^2 + eP^2);
+        eIsCO2 = sqrt(Fuel_total^2 + eP^2);
 
         dAir = Air_pct/100*airFlow;
         dFuel = Fuel_total/100*fuelFlow;
@@ -784,19 +743,12 @@ for j = 2:4
     shown = false(1,nSets);   % legend only for fuels with points in this figure
     for s = 1:nSets
         in = strcmp(runSet,setNames{s}) & sel;
-        % Engine 2: air flow from lambda, so not in lambda/CO2 comparison
-        if sets(s).AirFromLambda && (j == 2 || j == 3)
-            in = false(size(in));
-        end
         if any(in & ~isnan(calculated(:,j)) & ~isnan(reference(:,j)))
             plot(calculated(in,j),reference(in,j),markers{s},'Color',colors(s,:));
             shown(s) = true;
         end
     end
     use = sel;
-    if j == 2 || j == 3
-        use = sel & ~ismember(runSet,string(setNames([sets.AirFromLambda])));
-    end
     lim = [min([calculated(use,j);reference(use,j)]) max([calculated(use,j);reference(use,j)])];
     plot(lim,lim,'k:');
     xlabel([xNames{j} ' ' errorUnits{j}]);

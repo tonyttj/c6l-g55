@@ -17,7 +17,6 @@ One folder per test day (`Group_Fuel_Engine_Date`). Each run has two files:
 | G55_B7-OME8_Engine1_2026-12-09 | B7 + 8 vol% OME3 | 6 |
 | G51_VPower_Engine1_2026-12-11 | Shell V-Power (group 51, files named B7V5) | 9 (1.5 bar SOI 14/16/18/21, 3 bar SOI 14/16/18, 4.5 bar SOI 14; run 4 repeat not used) |
 | G21_HVO_Engine1_2026-11-26 | HVO (from group 21) | 8 |
-| G3_B7-OME25_Engine2_2026-12-03 | B7 + 25 vol% OME3 (group 3, Engine 2) | 11 (air flow not measured; analyser values in emissions.csv) |
 
 On 2 Dec the wrong fuel was typed in the lab, so those files were renamed. The old names are in `ORIGINAL_FILENAMES.csv`.
 
